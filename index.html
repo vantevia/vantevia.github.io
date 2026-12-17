@@ -1,38 +1,579 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" href="https://i.imgur.com/DR4ntWn.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vantevia's Lists</title>
-    <!-- Tailwind CDN (Keep this for now so your styles work immediately) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Orbitron:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    
-    <style>
-      body {
-        font-family: 'Verdana', sans-serif;
-        background-color: #0f172a;
-        background-image: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8)), url('https://img.youtube.com/vi/o-jUw4OzsKE/maxresdefault.jpg');
-        background-attachment: fixed;
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        min-height: 100vh;
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="https://i.imgur.com/DR4ntWn.png" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>stuff</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  body { font-family:'Verdana',sans-serif; background-color:#0f172a; background-image:url('https://i.imgur.com/exUyb4D.png'); background-attachment:fixed; background-size:cover; background-position:center; background-repeat:no-repeat; min-height:100vh; }
+  .custom-scrollbar::-webkit-scrollbar { width:6px; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background:#334155; }
+  header { background:linear-gradient(90deg,#ff0080,#ff8a00,#ffe600,#00e676,#00b0ff,#7c00ff,#ff0080) !important; border-bottom:4px solid #000 !important; backdrop-filter:none; }
+  .song-grid.layout-compact .thumb-frame { height:43px; }
+  .btn-sky { padding:.5rem .75rem; background:rgba(2,132,199,.2); color:#38bdf8; font-size:11px; font-weight:700; border:1px solid rgba(2,132,199,.3); }
+  .btn-sky:hover { background:rgba(2,132,199,.4); }
+  .btn-sky.on { background:rgba(2,132,199,.5); color:#e0f2fe; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://unpkg.com/modern-screenshot@4.6.5/dist/index.js"></script>
+<script>
+const FONTS=[['Verdana',null],'Montserrat','Orbitron','Pixelify Sans'].map(f=>{const[name,weights]=Array.isArray(f)?f:[f];return[name.toLowerCase().replace(/ /g,'-'),name,weights];});
+const fontUrl='https://fonts.googleapis.com/css2?'+FONTS.filter(f=>f[2]!==null).map(f=>`family=${f[1].replace(/ /g,'+')}:wght@${f[2]||'400;600;700;800;900'}`).join('&');
+document.head.insertAdjacentHTML('beforeend',`<link href="${fontUrl}" rel="stylesheet"><style>${FONTS.map(f=>`body.font-${f[0]}{font-family:'${f[1]}',sans-serif}`).join('')}</style>`);
+'use strict';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const styleStr = o => Object.entries(o || {}).map(([k,v]) => k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + ':' + v).join(';');
+const clean = t => String(t || '').replace(/""/g,'"').replace(/^"|"$/g,'').trim();
+const normalizeTitle = t => { const c = clean(t).toLowerCase().replace(/[:_()\[\]"']/g,'').replace(/\s+/g,' ').trim(); return c === 'strip' ? '牢獄strip' : c; };
+const getCompositeKey = (t,a) => normalizeTitle(t) + '::' + normalizeTitle(a || '');
+const parseExcelDate = d => { if (!d) return null; const s = String(d), n = parseInt(s); if (/^\d{5}$/.test(s)) return new Date((n - 25569) * 864e5).toISOString().split('T')[0]; const p = Date.parse(s); return isNaN(p) ? s : new Date(p + (s.includes(':') ? 0 : 432e5)).toISOString().split('T')[0]; };
+const dateCache=new Map();
+const formatDate = d => { if(!dateCache.has(d))dateCache.set(d,parseExcelDate(d)||''); return dateCache.get(d); };
+
+const TIER_ORDER = ['S+','S','A++','A+','A','A-','B+','B','B-'];
+const TIER_COLORS = ['#facc15','#e879f9','#8078F8','#3878F8','#38bdf8','#22d3ee','#2dd4bf','#4ade80','#a3e635'];
+const TIER_COLOR_MAP = Object.fromEntries(TIER_ORDER.map((t,i) => [t, TIER_COLORS[i] || '#a3a3a3']));
+const hsl = (h,s,l,a=1) => `hsla(${h%360},${Math.min(100,s*100)}%,${Math.min(100,l*100)}%,${a})`;
+function genStyle(hex, op=0.95) {
+  const [r,g,b] = [1,3,5].map(o => parseInt(hex.slice(o,o+2),16)/255);
+  const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min, l=(max+min)/2;
+  const s = d ? (l>0.5 ? d/(2-max-min) : d/(max+min)) : 0;
+  let h = d ? (max===r ? (g-b)/d+(g<b?6:0) : max===g ? (b-r)/d+2 : (r-g)/d+4)*60 : 0;
+  const mono = s<0.1 || l>0.95, bgH = mono ? 215 : h;
+  return {
+    borderStyle:{backgroundImage:`linear-gradient(to bottom right, ${hex}, ${hsl(h,s*0.9,l+0.35)})`,backgroundColor:hex},
+    backgroundStyle:{backgroundImage:`linear-gradient(to right, ${hsl(bgH,mono?.2:s*.6,(mono?.2:.16)-.15,op)}, ${hsl(bgH,mono?.2:s*.6,(mono?.2:.16)+.3,op)})`,backgroundColor:hex},
+    textStyle:{color:hsl(h,s*1.05,l+0.1)}
+  };
+}
+const TIER_STYLES = Object.fromEntries(TIER_ORDER.map(t=>[t,genStyle(TIER_COLOR_MAP[t])]));
+const GRAY_STYLES = genStyle('#a3a3a3',1.0);
+const getTierStyles = t => TIER_STYLES[t] || GRAY_STYLES;
+const getGrayStyles = () => GRAY_STYLES;
+
+const SHEETS = { id:'1jwBvS09EtK31B8uPRKMuCSTS-ghJYfRuVqfit1p_a7Q', songGid:113460815, changelogGid:477178938 };
+const getSheet = gid => new Promise((resolve,reject) => {
+  const cb = `__vanteviaSheets_${gid}_${Date.now()}_${Math.floor(Math.random()*1e9)}`;
+  const script = document.createElement('script');
+  const cleanup = () => { delete window[cb]; script.remove(); };
+  const timer = setTimeout(() => { cleanup(); reject(new Error('Sheet request timed out.')); },15000);
+  window[cb] = data => {
+    clearTimeout(timer); cleanup();
+    if (!data || data.status !== 'ok') return reject(new Error('Failed to load sheet data.'));
+    const cols = data.table.cols.map(c => String(c.label||'').toLowerCase().trim());
+    resolve(data.table.rows.map(r => { const o={}; (r.c||[]).forEach((cell,i)=>{ if(cols[i]) o[cols[i]] = cell ? String(cell.f ?? cell.v ?? '').trim() : ''; }); return o; })
+      .filter(r => Object.values(r).some(v => String(v).trim())));
+  };
+  script.onerror = () => { clearTimeout(timer); cleanup(); reject(new Error('Failed to load sheet data.')); };
+  script.src = `https://docs.google.com/spreadsheets/d/${SHEETS.id}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1&gid=${gid}`;
+  document.head.appendChild(script);
+});
+async function fetchSongData() {
+  const raw = await getSheet(SHEETS.songGid);
+  const songMap=new Map(), titleToArtistMap=new Map();
+  const rawSongs = raw.filter(r=>r.song).map((r,i)=>{
+    const song={title:r.song,artist:r.artist||'N/A',remixer:r.remixer,type:r['inst/vocal']||'Vocal',dateAdded:parseExcelDate(r['date added']),tier:r.tier,rank:parseInt(r['#']||r.rank)||(i+1),imageUrl:r.image&&r.image.startsWith('http')?r.image:'https://via.placeholder.com/128x72.png?text=No+Image',backgroundColor:r.background,link:r.link||r.url,duration:r.duration,isMain:(r.main||'').toUpperCase()==='Y',isUnranked:(r.main||'').toUpperCase()==='U'};
+    songMap.set(getCompositeKey(r.song,r.artist),song);
+    if(!titleToArtistMap.has(normalizeTitle(r.song)))titleToArtistMap.set(normalizeTitle(r.song),song.artist);
+    return song;
+  });
+  return {rawSongs,songMap,titleToArtistMap};
+}
+async function fetchChangelog() {
+  return (await getSheet(SHEETS.changelogGid)).map(r=>{
+    const d=parseExcelDate(r.date)||'',t=r.time||'00:00';
+    return {date:d,time:t,song:r.song,artist:r.artist,type:r.type,old:parseInt(r.old)||0,new:parseInt(r.new)||0,timestamp:new Date(`${d} ${t}`).getTime()||0};
+  }).sort((a,b)=>a.timestamp-b.timestamp);
+}
+
+const S={showDetails:false,showTierText:false,layoutMode:'standard',font:'montserrat',songTypeFilter:'all',tierFilter:'all',artistFilter:'all',remixOnly:false,rankDisplayMode:'original',sortMode:'rank',showAllSongs:false,showArtist:true,showVisualMetadata:true,showEffects:true,historyPoint:new Date().toISOString().slice(0,16).replace('T',' ')};
+let D={rawSongs:[],changelog:[],loading:true,error:null,songMap:new Map(),titleToArtistMap:new Map()};
+const V={selectedSong:null};
+const UI={settingsOpen:false,historical:false,changelogOpen:false,statsOpen:false,showTopArtists:false,capturing:false,saving:false,copying:false,captureAction:'save',captureLimit:null,captureScale:1,captureEntries:null};
+let renderedList=[];
+const squareImgs=new Set();
+const imgFit=u=>squareImgs.has(u)?'object-contain':'object-cover';
+
+let dataCache={src:null};
+const cached=(key,fn)=>{ if(dataCache.src!==D.rawSongs)dataCache={src:D.rawSongs}; return dataCache[key]??=fn(); };
+const mainList=()=>cached('main',()=>D.rawSongs.filter(r=>r.isMain).sort((a,b)=>a.rank-b.rank));
+const unrankedList=()=>cached('unranked',()=>D.rawSongs.filter(r=>r.isUnranked).map(r=>({...r,tier:undefined})).sort((a,b)=>new Date(a.dateAdded||0)-new Date(b.dateAdded||0)));
+const legacyList=()=>cached('legacy',()=>!D.rawSongs.length?[]:D.rawSongs.filter(r=>!r.isMain&&!r.isUnranked).map(r=>({...r,isLegacy:true,isMain:false,tier:undefined})).sort((a,b)=>a.rank-b.rank));
+function sortList(list){
+  if(S.sortMode==='title-asc')list.sort((a,b)=>a.title.localeCompare(b.title));
+  else if(S.sortMode==='title-desc')list.sort((a,b)=>b.title.localeCompare(a.title));
+  else if(S.sortMode==='date-asc')list.sort((a,b)=>new Date(a.dateAdded||0)-new Date(b.dateAdded||0));
+  else if(S.sortMode==='date-desc')list.sort((a,b)=>new Date(b.dateAdded||0)-new Date(a.dateAdded||0));
+  return list;
+}
+function displayedSongs(){
+  if(D.loading||!D.rawSongs.length)return[];
+  const key='disp:'+JSON.stringify([S.showAllSongs,S.songTypeFilter,S.artistFilter,S.tierFilter,S.remixOnly,S.rankDisplayMode,S.sortMode]);
+  return cached(key,()=>{
+    let list=S.showAllSongs?[...mainList(),...legacyList(),...unrankedList()].map((x,i)=>({...x,rank:x.rank||i+1})):[...mainList()];
+    list=list.filter(x=>(S.songTypeFilter==='all'||x.type===S.songTypeFilter)&&(S.artistFilter==='all'||x.artist===S.artistFilter)&&(S.tierFilter==='all'||x.tier===S.tierFilter)&&(!S.remixOnly||(x.remixer&&x.remixer!=='N/A'&&x.remixer!=='none')));
+    if(S.rankDisplayMode==='group'&&S.songTypeFilter!=='all')list=list.map((x,i)=>({...x,rank:i+1}));
+    return sortList(list);
+  });
+}
+let histCache={key:null,value:null};
+function historyData(){
+  const key=S.historyPoint+'|'+D.changelog.length;
+  if(histCache.key===key&&histCache.src===D.changelog)return histCache.value;
+  const ts=new Date(S.historyPoint).getTime(); let l=[],logs=[],lTs=-1;
+  const rel=i=>{const a=l[i-2]&&l[i-2].title,b=l[i]&&l[i].title;return a&&b?`above ${b} and below ${a}`:a?`below ${a}`:b?`above ${b}`:'';};
+  for(const e of D.changelog){
+    if(e.timestamp>ts)break;
+    const ta=e.artist||D.titleToArtistMap.get(normalizeTitle(e.song))||'N/A', k=getCompositeKey(e.song,ta);
+    const base=D.songMap.get(k);
+    const sObj={...(base||{remixer:'N/A',type:'Vocal',imageUrl:'https://via.placeholder.com/128x72.png?text=No+Image'}),title:e.song,artist:base?base.artist:ta,tier:undefined,modernStatus:'History',isMain:true,isLegacy:false,isUnranked:false,rank:e.new};
+    let msg='',tIdx=Math.max(0,Math.min(l.length,e.new-1));
+    if(e.type==='Snapshot'&&e.new>0){ if(lTs!==e.timestamp){l=[];lTs=e.timestamp;} l=l.filter(x=>getCompositeKey(x.title,x.artist)!==k); l.splice(tIdx,0,sObj); }
+    else if(e.type==='Placement'&&e.new>0){ l=l.filter(x=>getCompositeKey(x.title,x.artist)!==k); l.splice(tIdx,0,sObj); const r=rel(tIdx+1); msg=`${e.song} was placed at #${tIdx+1}${r?', '+r:''}.`; }
+    else if(e.type==='Movement'&&e.new>0){ const sIdx=l.findIndex(x=>getCompositeKey(x.title,x.artist)===k); if(sIdx!==-1){const[mv]=l.splice(sIdx,1);l.splice(tIdx,0,mv);const r=rel(tIdx+1);msg=`${e.song} was moved from #${sIdx+1} to #${tIdx+1}${r?', '+r:''}.`;} }
+    else if(e.type==='Removal'){ const i=l.findIndex(x=>getCompositeKey(x.title,x.artist)===k); if(i!==-1)l.splice(i,1); msg=`${e.song} was moved into the Legacy List.`; }
+    else if(e.type==='Swap'){ const i=l.findIndex(x=>getCompositeKey(x.title,x.artist)===k); if(i>0){const o=l[i-1].title;[l[i],l[i-1]]=[l[i-1],l[i]];msg=`${e.song} was swapped with ${o}, with ${e.song} now at #${i}.`;} }
+    else if(e.type==='Clear')l=[];
+    if(msg)logs.push({text:msg,...e});
+  }
+  const value={list:l.map((x,i)=>({...x,rank:i+1})),logs:logs.reverse()};
+  histCache={key,src:D.changelog,value};
+  return value;
+}
+const historyList=()=>historyData().list;
+const globalNavList=()=>cached('nav',()=>[...mainList(),{title:'legacy',isSeparator:true},...legacyList(),{title:'unranked',isSeparator:true},...unrankedList()]);
+const songIdMap=()=>cached('ids',()=>{ const sorted=D.rawSongs.map((s,i)=>({...s,origIdx:i})).sort((a,b)=>{const dA=new Date(a.dateAdded||0).getTime(),dB=new Date(b.dateAdded||0).getTime();return dA===dB?a.origIdx-b.origIdx:dA-dB;}); return new Map(sorted.map((s,i)=>[getCompositeKey(s.title,s.artist),i+1])); });
+
+function disp(s){
+  const isR=S.sortMode==='rank'||UI.historical;
+  const g=getGrayStyles(), v=isR&&!s.isLegacy&&!s.isUnranked&&s.tier;
+  const sp=v?getTierStyles(s.tier):g;
+  return {sp,bd:v?sp:g,bg:v?sp.backgroundStyle:g.backgroundStyle,r:isR?(s.isUnranked?null:s.rank):null};
+}
+const remixBadge=(s,cls)=>s.remixer&&s.remixer!=='N/A'?`<span data-remix class="badge cursor-pointer hover:brightness-150 ${cls}">${esc(s.remixer)} Remix</span>`:'';
+const thumb=(u,a,cls)=>`<div class="thumb-frame ${cls||'w-36'} aspect-video shrink-0 bg-black p-[3px]"><img src="${esc(u)}" alt="${esc(a)}" data-square class="w-full h-full ${imgFit(u)} bg-black"></div>`;
+function simpleCard(s,idx,right,styles,customRank,compact){
+  const rnk=customRank??(s.rank?'#'+s.rank:'');
+  const sty=!S.showEffects?{background:'#000'}:compact?{...styles.backgroundStyle,borderLeft:`4px solid ${styles.borderStyle.backgroundColor}`}:styles.borderStyle;
+  return `<div role="button" data-song="${idx}" style="${styleStr(sty)}" class="cursor-pointer hover:brightness-110 relative ${compact?'flex items-center h-[46px]':'p-[3px] shadow-lg'}">
+    <div style="${compact?'':styleStr(styles.backgroundStyle)}" class="flex items-center justify-between w-full ${compact?'px-4 h-full':'p-2.5'}">
+      <div class="flex items-center flex-1 min-w-0">${thumb(s.imageUrl,s.title,compact?'w-20':'w-36')}
+        <div class="flex-1 min-w-0 ${compact?'ml-4':'ml-5'}">
+          <h3 data-sort-title class="${compact?'text-lg':'text-xl'} font-black text-white truncate w-full cursor-pointer hover:underline">${rnk?`<span class="mr-2">${esc(rnk)}${compact?' -':''}</span>`:''}${esc(s.title)}</h3>
+          ${S.showArtist&&!compact?`<p data-artist="${esc(s.artist)}" class="text-sm text-slate-400 truncate cursor-pointer hover:underline w-fit">${esc(s.artist)}</p>`:''}
+        </div></div>${right||''}
+    </div></div>`;
+}
+function classicCard(s,idx){
+  const d=disp(s);
+  const right=`${S.showDetails?`<div class="text-white opacity-80 text-xs min-w-[80px] text-right"><span class="block">${esc(s.type)}</span><span data-sort-date class="block opacity-60 italic cursor-pointer hover:underline">${esc(formatDate(s.dateAdded)||'-')}</span></div>`:''}
+    ${S.showTierText&&!s.isLegacy&&!s.isUnranked&&s.tier?`<div class="w-16 text-center shrink-0"><p data-tier="${esc(s.tier)}" class="tier-text text-xl font-black drop-shadow-md leading-none cursor-pointer hover:underline" style="${styleStr(d.sp.textStyle)}">${esc(s.tier)}</p></div>`:''}`;
+  return `<div class="flex items-center h-[46px]"><div class="flex-1 min-w-0 relative">${simpleCard(s,idx,right,{...d.bd,backgroundStyle:d.bg},d.r!==null?'#'+d.r:'',true)}</div></div>`;
+}
+function gridCard(s,idx){
+  const d=disp(s);
+  return `<div data-song="${idx}" class="group relative w-full aspect-video p-[3px] cursor-pointer shadow-md hover:scale-[1.01]" style="${S.showEffects?styleStr(d.bd.borderStyle):'background:#000'}">
+    <div class="relative w-full h-full overflow-hidden bg-black">
+      <img src="${esc(s.imageUrl)}" class="absolute inset-0 w-full h-full object-cover" loading="lazy">
+      <div class="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/80"><div class="absolute inset-0 p-4 flex flex-col justify-between">
+        <div class="min-w-0 flex justify-between items-start"><div class="min-w-0 pr-4">
+          <h3 data-sort-title class="text-xl font-bold text-white drop-shadow-md leading-tight line-clamp-2 cursor-pointer hover:underline">${esc(s.title)}</h3>
+          ${S.showArtist?`<p data-artist="${esc(s.artist)}" class="text-sm font-semibold text-gray-200 truncate cursor-pointer hover:underline w-fit">${esc(s.artist)}</p>`:''}
+        </div><div class="flex flex-col gap-1 items-end shrink-0">
+          ${S.showVisualMetadata?remixBadge(s,'shrink-0 bg-indigo-600/40 border border-indigo-400/30 text-[8px] font-black px-1.5 py-0.5 text-white backdrop-blur-sm shadow-xl'):''}
+        </div></div>
+        <div class="flex items-end justify-between"><span class="text-3xl font-bold text-white drop-shadow-md">${d.r?'#'+d.r:''}</span>
+        ${!s.isLegacy&&!s.isUnranked&&s.tier&&S.showTierText?`<span data-tier="${esc(s.tier)}" class="tier-text text-3xl font-black drop-shadow-md cursor-pointer hover:underline" style="${styleStr(d.sp.textStyle)}">${esc(s.tier)}</span>`:''}</div>
+      </div></div>
+      ${s.modernStatus?`<div class="absolute bottom-2 right-2 text-xs font-bold text-white pointer-events-none z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]">${esc(s.modernStatus)}</div>`:''}
+    </div></div>`;
+}
+const CHECKER=`background-image:url(data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2220%22%20height=%2220%22%3E%3Crect%20width=%2210%22%20height=%2210%22%20fill=%22black%22/%3E%3Crect%20x=%2210%22%20y=%2210%22%20width=%2210%22%20height=%2210%22%20fill=%22black%22/%3E%3C/svg%3E);background-size:20px 20px;background-repeat:repeat`;
+function wideCard(s,idx){
+  const d=disp(s), sd=S.showDetails, ic=!S.showArtist&&!S.showVisualMetadata&&!sd;
+  const meta=sd?`<div class="flex flex-col text-[12px] text-white gap-1 mt-2 font-normal"><div>${esc(s.type||'N/A')}</div><div>${esc(formatDate(s.dateAdded)||'N/A')}</div><div>${esc(s.remixer&&s.remixer!=='N/A'&&s.remixer!=='none'?s.remixer:'N/A')}</div><div>${s.isLegacy?'Legacy':s.isUnranked?'Unranked':'Main'}</div><div class="truncate">${esc(s.imageUrl||'N/A')}</div><div class="truncate">${esc(s.link||'N/A')}</div><div>${esc(s.duration||'N/A')}</div></div>`
+    :(S.showVisualMetadata?`<div class="flex items-center gap-2 mt-2">
+      ${s.type?`<span data-type="${esc(s.type)}" class="badge text-xs font-bold px-2 py-0.5 border shadow-sm leading-none cursor-pointer hover:brightness-150 ${s.type==='Vocal'?'bg-pink-500/20 border-pink-500/30 text-pink-200':'bg-blue-500/20 border-blue-500/30 text-blue-200'}">${esc(s.type)}</span>`:''}
+      ${s.dateAdded?`<span data-sort-date class="badge text-xs font-medium px-2 py-0.5 bg-black/40 border border-white/10 text-gray-300 cursor-pointer hover:brightness-150">${esc(formatDate(s.dateAdded))}</span>`:''}
+      ${remixBadge(s,'text-xs font-bold px-2 py-0.5 bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 shadow-sm leading-none')}
+    </div>`:'');
+  return `<div data-song="${idx}" class="group relative w-full ${sd?'min-h-[200px]':'h-36'} cursor-pointer shadow-lg hover:scale-[1.01] p-[3px]" style="${S.showEffects?styleStr(d.bd.borderStyle):'background:#000'}">
+    <div class="w-full h-full relative overflow-hidden flex items-stretch" style="${S.showEffects?styleStr(d.bg):'background:#000'}">
+      ${S.showEffects?`<div class="checker-overlay absolute inset-0 opacity-20 pointer-events-none z-0" style="${CHECKER}"></div>`:''}
+      ${S.showEffects?'<div class="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-transparent pointer-events-none z-0"></div>':''}
+      <div class="relative z-10 flex w-full items-stretch">
+        <div class="h-36 aspect-video shrink-0 relative overflow-hidden shadow-[4px_0_20px_rgba(0,0,0,0.5)] border-r border-white/10 bg-black self-center"><img src="${esc(s.imageUrl)}" alt="${esc(s.title)}" data-square class="w-full h-full ${imgFit(s.imageUrl)}"></div>
+        <div class="flex-1 flex justify-between items-center px-6 min-w-0 py-4">
+          <div class="flex-1 flex flex-col gap-1 min-w-0 pr-4 text-left">
+            <div class="flex items-center gap-3">${d.r!==null?`<span class="text-3xl font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">#${d.r}</span>`:''}
+            <h3 data-sort-title class="text-2xl font-bold text-white truncate drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] leading-tight cursor-pointer hover:underline">${esc(s.title)}</h3></div>
+            ${S.showArtist?`<div data-artist="${esc(s.artist)}" class="text-lg text-gray-200 drop-shadow-md cursor-pointer hover:underline w-fit">${esc(s.artist)}</div>`:''}${meta}
+          </div>
+          ${!s.isLegacy&&!s.isUnranked&&(S.showTierText||sd)&&s.tier?`<div class="flex flex-col items-center justify-center shrink-0 pl-6 h-full"><span data-tier="${esc(s.tier)}" class="tier-text ${ic?'text-4xl':sd?'text-6xl':'text-5xl'} font-black block leading-none cursor-pointer hover:underline" style="${styleStr(d.sp.textStyle)}">${esc(s.tier)}</span></div>`:''}
+        </div>
+      </div>
+      ${s.modernStatus?`<div class="absolute bottom-3 right-5 text-sm font-bold text-white pointer-events-none z-10 drop-shadow-[0_2px_4px_rgba(0,0,0,1)]">${esc(s.modernStatus)}</div>`:''}
+    </div></div>`;
+}
+function songGrid(list){
+  const cfg={compact:{w:'500px',g:'flex flex-col'},grid:{w:'1280px',g:'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4'},standard:{w:'900px',g:'flex flex-col gap-4 max-w-5xl'}}[S.layoutMode]||{w:'900px',g:'flex flex-col gap-4 max-w-5xl'};
+  const card=S.layoutMode==='compact'?classicCard:S.layoutMode==='grid'?gridCard:wideCard;
+  const widthCls=UI.capturing?'':`w-full ${S.layoutMode==='grid'?'':`max-w-[${cfg.w}]`}`;
+  const widthStyle=UI.capturing?`width:${cfg.w}`:'';
+  return `<div class="song-grid ${cfg.g} mx-auto pb-10 ${widthCls}" style="${widthStyle}">`+list.map((x,i)=>x.isSeparator
+    ?`<div class="col-span-full flex items-center gap-4 py-8 opacity-40"><div class="h-px bg-white/20 flex-1"></div><b class="text-[10px] tracking-widest text-slate-500">${esc(x.title.charAt(0).toUpperCase()+x.title.slice(1))}</b><div class="h-px bg-white/20 flex-1"></div></div>`
+    :card(x,i)).join('')+'</div>';
+}
+const skeleton=()=>`<div class="mx-auto w-full space-y-2 max-w-[640px]">${Array.from({length:15},()=>`<div class="animate-pulse bg-slate-900/40 h-32 p-[3px]"><div class="w-full h-full bg-slate-800/40"></div></div>`).join('')}</div>`;
+
+function statsView(songs){
+  const acc={t:0,bt:{},ba:{},ty:{Vocal:0,Instrumental:0}};
+  for(const x of songs){ if(x.isSeparator)continue; acc.t++; if(x.tier)acc.bt[x.tier]=(acc.bt[x.tier]||0)+1; acc.ba[x.artist]=(acc.ba[x.artist]||0)+1; acc.ty[x.type]=(acc.ty[x.type]||0)+1; }
+  const maxT=Math.max(...Object.values(acc.bt),1);
+  const top=Object.entries(acc.ba).sort((a,b)=>b[1]-a[1]).slice(0,50);
+  const metric=(l,v,color,p,action)=>`<div ${action?`data-action="${action}"`:''} class="flex items-center gap-2 py-0.5 ${action?'cursor-pointer hover:bg-white/5':''}">
+    <span class="text-sm font-bold text-gray-300 leading-none">${l}:</span>
+    <span class="${color} font-black text-base leading-none">${v}</span>
+    ${p!==undefined?`<span class="text-xs text-slate-500 font-mono font-bold leading-none">(${p.toFixed(0)}%)</span>`:''}</div>`;
+  return `<div class="w-full space-y-4">
+    <div>
+      ${metric('Songs',acc.t,'text-white')}
+      ${metric('Vocal',acc.ty.Vocal||0,'text-pink-400',acc.t?acc.ty.Vocal/acc.t*100:0,'filter-type:Vocal')}
+      ${metric('Instrumental',acc.ty.Instrumental||0,'text-blue-400',acc.t?acc.ty.Instrumental/acc.t*100:0,'filter-type:Instrumental')}
+      ${metric('Unique Artists',Object.keys(acc.ba).length,'text-purple-400',undefined,'toggle-top-artists')}
+    </div>
+    <div>
+      <h3 class="text-sm font-black mb-2 text-slate-300">Tier Distribution</h3>
+      <div class="space-y-1">${TIER_ORDER.map(t=>{const count=acc.bt[t]||0; if(count===0&&!UI.capturing)return''; const st=getTierStyles(t);
+        return `<div data-action="filter-tier:${esc(t)}" class="flex items-center gap-3 cursor-pointer hover:bg-white/5">
+          <div class="w-10 text-right font-black text-base leading-none" style="${styleStr(st.textStyle)}">${esc(t)}</div>
+          <div class="flex-1 h-5 bg-slate-800/50 relative flex items-center overflow-hidden">
+            <div class="h-full absolute left-0 top-0" style="width:${count/maxT*100}%;${styleStr(st.backgroundStyle)};opacity:0.85"></div>
+            <span class="relative z-10 ml-2 text-sm font-black text-white drop-shadow-lg leading-none">${count}</span>
+          </div></div>`;}).join('')}</div>
+    </div>
+    ${(UI.showTopArtists||UI.capturing)?`<div>
+      <div class="flex justify-between items-center mb-2"><h3 class="text-sm font-black text-slate-300">Top Artists</h3>
+      ${!UI.capturing?'<button data-action="toggle-top-artists" class="text-[10px] font-bold text-slate-500 hover:text-white">Close</button>':''}</div>
+      <div class="grid grid-cols-1 gap-y-1 ${!UI.capturing?'max-h-[500px] overflow-y-auto pr-3 custom-scrollbar':''}">
+      ${top.map(([a,count],i)=>`<div class="flex items-center justify-between text-sm font-bold border-b border-slate-800/40 pb-1">
+        <span class="truncate pr-4 text-gray-300 leading-none"><span class="text-slate-500 mr-3 w-6 inline-block text-right font-mono text-xs">${i+1}.</span> ${esc(a)}</span>
+        <span class="text-sky-400 font-black leading-none">${count}</span></div>`).join('')}
+      </div></div>`:''}
+  </div>`;
+}
+function changelogView(list){
+  const logs=historyData().logs;
+  return `<div class="w-full overflow-x-auto bg-slate-900/40 border border-slate-800">
+      <table class="w-full text-left text-sm border-collapse">
+        <thead class="bg-slate-950 text-slate-400 font-bold border-b border-slate-800"><tr><th class="p-4 w-40">Date</th><th class="p-4">Change</th></tr></thead>
+        <tbody class="divide-y divide-slate-800/50">${logs.map(m=>`<tr class="hover:bg-white/5"><td class="p-4 font-bold text-slate-500 whitespace-nowrap align-top">${esc(m.date)}</td><td class="p-4 text-slate-300 align-top leading-relaxed">${esc(m.text)}</td></tr>`).join('')}</tbody>
+      </table>
+      ${!logs.length?'<div class="p-8 text-center text-slate-500 italic">No recorded events prior to this point in history.</div>':''}
+    </div>`;
+}
+function statsPanel(songs,list){
+  if(!UI.statsOpen||UI.capturing)return'';
+  return `<div data-action="toggle-stats" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="relative bg-slate-950 border border-slate-700 shadow-2xl p-4 w-full max-w-4xl max-h-[85vh] overflow-y-auto flex flex-col gap-4">
+      <button data-action="toggle-stats" class="self-end -mb-2 text-slate-500 hover:text-white leading-none">✕</button>
+      ${statsView(songs)}
+      <button data-action="toggle-changelog" class="btn-sky self-center ${UI.changelogOpen?'on':''}">Changelog</button>
+      ${UI.changelogOpen?changelogView(list):''}
+    </div>
+  </div>`;
+}
+function positionHistory(song){
+  const titles=cached('titles',()=>new Map(D.rawSongs.map(r=>[getCompositeKey(r.title,r.artist),r.title])));
+  const tKey=getCompositeKey(song.title,song.artist), tTitle=song.title;
+  const gk=e=>getCompositeKey(e.song,e.artist||D.titleToArtistMap.get(normalizeTitle(e.song))||'N/A');
+  let list=[],hist=[],i=0; const cl=D.changelog;
+  while(i<cl.length){
+    const e=cl[i],k=gk(e),isT=k===tKey;
+    if(!titles.has(k))titles.set(k,e.song);
+    if(e.type==='Snapshot'){
+      const ts=e.timestamp,oldList=[...list]; list=[];
+      while(i<cl.length&&cl[i].type==='Snapshot'&&cl[i].timestamp===ts){
+        const se=cl[i],sk=gk(se),tIdx=Math.max(0,Math.min(list.length,se.new-1));
+        if(!titles.has(sk))titles.set(sk,se.song);
+        const ex=list.indexOf(sk); if(ex!==-1)list.splice(ex,1); list.splice(tIdx,0,sk); i++;
       }
-      body.font-montserrat { font-family: 'Montserrat', sans-serif; }
-      body.font-orbitron { font-family: 'Orbitron', sans-serif; }
-    </style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <!-- html2canvas for screenshots -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <!-- Vite's entry point (Leave this exactly as it is) -->
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+      const oIdx=oldList.indexOf(tKey),nIdx=list.indexOf(tKey);
+      if(oIdx===-1&&nIdx!==-1)hist.push({date:e.date,change:'-',pos:nIdx+1,reason:'Added to list',type:'add'});
+      else if(oIdx!==-1&&nIdx===-1)hist.push({date:e.date,change:'-',pos:'-',reason:'Removed from list',type:'loss'});
+      else if(oIdx!==-1&&nIdx!==-1&&oIdx!==nIdx)hist.push({date:e.date,change:oIdx-nIdx,pos:nIdx+1,reason:`${tTitle} reordered from #${oIdx+1} to #${nIdx+1}`,type:oIdx>nIdx?'gain':'loss'});
+      continue;
+    }
+    const bef=list.indexOf(tKey),tIdx=Math.max(0,Math.min(list.length,e.new-1));
+    if(e.type==='Placement'){
+      const ex=list.indexOf(k); if(ex!==-1)list.splice(ex,1); list.splice(tIdx,0,k); const aft=list.indexOf(tKey);
+      if(isT)hist.push({date:e.date,change:'-',pos:e.new,reason:'Added to list',type:'add'});
+      else if(bef!==-1&&bef!==aft)hist.push({date:e.date,change:bef-aft,pos:aft+1,reason:`${e.song} placed at #${e.new}`,type:'loss'});
+    } else if(e.type==='Movement'){
+      const ex=list.indexOf(k);
+      if(ex!==-1){ list.splice(ex,1); list.splice(tIdx,0,k); const aft=list.indexOf(tKey);
+        if(isT)hist.push({date:e.date,change:e.old-e.new,pos:e.new,reason:`${tTitle} moved from #${e.old} to #${e.new}`,type:e.old>e.new?'gain':'loss'});
+        else if(bef!==-1&&bef!==aft)hist.push({date:e.date,change:bef-aft,pos:aft+1,reason:`${e.song} moved from #${e.old} to #${e.new}`,type:bef>aft?'gain':'loss'}); }
+    } else if(e.type==='Removal'){
+      const ex=list.indexOf(k);
+      if(ex!==-1){ list.splice(ex,1); const aft=list.indexOf(tKey);
+        if(isT)hist.push({date:e.date,change:'-',pos:'-',reason:'Moved to Legacy List',type:'loss'});
+        else if(bef!==-1&&bef!==aft)hist.push({date:e.date,change:bef-aft,pos:aft+1,reason:`${e.song} moved to Legacy List`,type:'gain'}); }
+    } else if(e.type==='Swap'){
+      const ex=list.indexOf(k);
+      if(ex>0){ const oK=list[ex-1],oT=titles.get(oK)||oK.split('::')[0]; list[ex-1]=k; list[ex]=oK; const aft=list.indexOf(tKey);
+        if(isT)hist.push({date:e.date,change:bef-aft,pos:aft+1,reason:`${tTitle} swapped with ${oT}`,type:bef>aft?'gain':'loss'});
+        else if(oK===tKey)hist.push({date:e.date,change:bef-aft,pos:aft+1,reason:`${tTitle} swapped with ${e.song}`,type:bef>aft?'gain':'loss'}); }
+    } else if(e.type==='Clear')list=[];
+    i++;
+  }
+  if(!hist.length)return'';
+  return `<div class="w-full mt-8"><h3 class="text-xl font-bold text-center mb-4 text-white">Position History</h3>
+    <div class="w-full bg-slate-900 border border-slate-700">
+      <div class="grid grid-cols-[100px_80px_100px_1fr] bg-slate-950 font-bold text-white text-sm border-b border-slate-700">
+        <div class="p-3 text-center">Date</div><div class="p-3 text-center">Change</div><div class="p-3 text-center leading-tight">New Position</div><div class="p-3 text-center">Reason</div>
+      </div>
+      ${hist.map(h=>{const bg=h.type==='gain'?'bg-emerald-900/20 text-emerald-200':h.type==='loss'?'bg-rose-900/20 text-rose-200':'bg-yellow-900/10 text-yellow-100';
+        return `<div class="grid grid-cols-[100px_80px_100px_1fr] text-sm font-bold border-b border-slate-800/50 ${bg}">
+          <div class="p-3 text-center flex items-center justify-center">${esc(h.date)}</div>
+          <div class="p-3 text-center flex items-center justify-center gap-1">${h.change==='-'?'':''}${h.change==='-'?'-':(h.change>0?'↑ ':'↓ ')+Math.abs(h.change)}</div>
+          <div class="p-3 text-center flex items-center justify-center text-lg font-black">${esc(h.pos)}</div>
+          <div class="p-3 flex items-center justify-center text-center">${esc(h.reason)}</div></div>`;}).join('')}
+    </div></div>`;
+}
+function detailView(song,activeList,idx){
+  const img=song.imageUrl||'https://via.placeholder.com/1280x720.png?text=No+Image';
+  const tierSt=song.tier?getTierStyles(song.tier):getGrayStyles();
+  const songId=songIdMap().get(getCompositeKey(song.title,song.artist));
+  const items=[
+    ['ID','#'+(songId||'?'),''],
+    ['Tier',song.tier||'N/A',styleStr(tierSt.textStyle)],
+    ['Song Link',song.link?`<a href="${esc(song.link)}" target="_blank" class="hover:text-sky-400 truncate block font-medium">Song Link</a>`:null,''],
+    ['Added Date',song.dateAdded?formatDate(song.dateAdded):null,''],
+    ['Duration',song.duration||'--:--',''],
+    ['Remixer',song.remixer&&song.remixer!=='N/A'&&song.remixer!=='none'?song.remixer:'N/A','']
+  ];
+  const arrow=(dir,path)=>`<button data-action="detail-step:${dir}" class="p-2 hover:text-sky-400"><svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="${path}"/></svg></button>`;
+  return `<div class="w-full max-w-4xl mx-auto flex flex-col items-center ${UI.capturing?'p-4 bg-black text-white':''}">
+    <div class="w-full md:w-[80%] aspect-video bg-black/40 mb-8 relative shadow-2xl border border-white/10 overflow-hidden">
+      <div class="absolute inset-0 bg-cover bg-center blur-xl opacity-50 scale-110" style="background-image:url('${esc(img)}')"></div>
+      <img src="${esc(img)}" data-square class="relative w-full h-full z-10 ${imgFit(img)}">
+    </div>
+    <div class="flex flex-col items-center gap-2 mb-4 w-full">
+      <div class="flex justify-center items-center gap-4 md:gap-8">
+        ${!UI.capturing&&idx>0?arrow(-1,'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z'):''}
+        <h1 class="text-xl md:text-3xl font-black text-center text-white drop-shadow-lg">${esc((!song.isUnranked&&song.rank?'#'+song.rank+' - ':'')+song.title)}</h1>
+        ${!UI.capturing&&idx!==-1&&idx<activeList.length-1?arrow(1,'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'):''}
+      </div>
+      <h2 data-artist="${esc(song.artist)}" class="text-xl md:text-2xl font-bold text-slate-400 cursor-pointer hover:underline w-fit">${esc(song.artist)}</h2>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full mb-10 px-4 border-t border-slate-800/60 pt-6">
+      ${items.map(([l,v,st])=>`<div class="flex flex-col md:items-center md:text-center">
+        <span class="text-slate-400 text-[10px] font-bold tracking-wider mb-1">${l}</span>
+        <div class="text-sm md:text-xl text-white border-b border-slate-700/50 pb-2 w-full truncate" style="${st}">${v?(String(v).startsWith('<a ')?v:esc(v)):'<span class="text-slate-600 italic">Unknown</span>'}</div>
+      </div>`).join('')}
+    </div>
+    ${positionHistory(song)}
+    <div class="w-full px-4 text-center mb-20 mt-8"><p class="text-slate-500 text-sm font-medium">Detailed information and artist info displayed above.</p></div>
+  </div>`;
+}
+
+const toggleRow=(label,sub,checked,key,disabled)=>`
+  <label class="inline-flex items-center gap-1.5 py-0.5 ${disabled?'opacity-50 cursor-not-allowed':'cursor-pointer'}">
+    <input type="checkbox" data-toggle-key="${key}" ${checked?'checked':''} ${disabled?'disabled':''} class="w-4 h-4 accent-sky-500 shrink-0">
+    <span class="text-xs ${disabled?'text-gray-500':'text-gray-300'}">${label}${sub?` <span class="text-[10px] text-gray-500">(${sub})</span>`:''}</span>
+  </label>`;
+const checkGroup=(label,key,value,opts)=>`
+  <div class="mt-1"><span class="text-sm text-gray-300 font-semibold">${label}</span>
+  <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+  ${opts.map(([v,l])=>`<label class="flex items-center gap-1.5 py-0.5 cursor-pointer text-xs text-gray-300">
+    <input type="checkbox" data-check="${key}:${esc(v)}" ${String(value)===String(v)?'checked':''} class="w-4 h-4 accent-sky-500 shrink-0">${esc(l)}</label>`).join('')}
+  </div></div>`;
+function settingsPanel(maxEntries){
+  if(!UI.settingsOpen)return'';
+  const groupDisabled=S.songTypeFilter==='all'&&S.artistFilter==='all'&&S.sortMode==='rank';
+  return `<div class="absolute top-full left-0 right-0 mt-2 z-50 px-4 md:px-8 max-h-[80vh] overflow-y-auto">
+    <div class="relative max-w-[1600px] mx-auto bg-slate-950 border border-slate-800 shadow-2xl p-4 flex flex-col gap-1">
+      <button data-action="toggle-settings" class="absolute top-2 right-3 text-slate-500 hover:text-white">✕</button>
+      ${checkGroup('Font','font',S.font,FONTS.map(([k,l])=>[k,l]))}
+      <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+        ${[['Show All Songs',S.showAllSongs,'showAllSongs'],['Show Artist',S.showArtist,'showArtist'],['Show Metadata',S.showVisualMetadata,'showVisualMetadata',S.layoutMode==='compact'],['Show Details',S.showDetails,'showDetails'],['Show Tier Text',S.showTierText,'showTierText'],['Group Rank',S.rankDisplayMode==='group','groupRank',groupDisabled],['Effects',S.showEffects,'showEffects']].map(([l,c,k,d])=>toggleRow(l,'',c,k,d)).join('')}
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-2">
+        <div class="flex items-center gap-2"><label class="text-[11px] font-bold text-gray-300">Scale (Max 1.0)</label>
+          <input type="number" id="capture-scale" min="0.1" max="1" step="0.1" value="${UI.captureScale}" class="w-24 h-9 bg-slate-800 border border-slate-600 px-2 text-white text-sm focus:outline-none focus:border-sky-500"></div>
+        ${maxEntries!==undefined?`<div class="flex items-center gap-2"><label class="text-[11px] font-bold text-gray-300">Entries to Capture</label>
+          <input type="number" id="capture-limit" min="1" max="${maxEntries}" step="1" value="${UI.captureEntries??maxEntries}" class="w-24 h-9 bg-slate-800 border border-slate-600 px-2 text-white text-sm focus:outline-none focus:border-sky-500"></div>`:''}
+        <button data-action="capture:save" ${UI.saving||UI.copying?'disabled':''} class="h-9 bg-sky-600 hover:bg-sky-500 text-white px-4 font-bold text-xs disabled:opacity-50">${UI.saving?'...':'Download'}</button>
+        <button data-action="capture:copy" ${UI.saving||UI.copying?'disabled':''} class="h-9 bg-emerald-600 hover:bg-emerald-500 text-white px-4 font-bold text-xs disabled:opacity-50">${UI.copying?'...':'Copy'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function header(maxEntries){
+  if(UI.capturing)return'';
+
+  return `<header class="relative w-full bg-slate-950/85 backdrop-blur-md sticky top-0 z-50 shadow-2xl">
+    <div class="absolute inset-0 opacity-10 pointer-events-none z-0" style="background-image:linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%,#000),linear-gradient(45deg,#000 25%,transparent 25%,transparent 75%,#000 75%,#000);background-size:24px 24px;background-position:0 0,12px 12px"></div>
+    <div class="relative z-10 max-w-[1600px] mx-auto px-4 md:px-8 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <nav class="justify-self-start invisible"><div class="flex bg-slate-900/40 border border-slate-700/50 overflow-hidden"><button data-action="nav" class="px-4 py-2 text-xs font-bold transition-all ${!V.selectedSong?'text-white bg-sky-500/10':'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}">The Depths III</button></div></nav>
+      <h1 class="text-3xl sm:text-4xl font-black leading-none text-center" style="font-family:'Pixelify Sans',sans-serif;color:black;-webkit-text-stroke:1.2px #00ffff;paint-order:stroke fill">remnants of the light</h1>
+      <div class="justify-self-end">${V.selectedSong?'<button data-action="back" class="px-4 py-2 text-xs font-bold border bg-slate-800 border-slate-700 text-gray-300">← Back</button>':''}</div>
+    </div>
+    ${settingsPanel(maxEntries)}
+  </header>`;
+}
+
+let fontCssPromise=null;
+const getFontCss=()=>fontCssPromise??=(async()=>{
+  try{
+    const url=fontUrl+'&display=swap';
+    const css=await (await fetch(url)).text();
+    const blocks=[...css.matchAll(/\/\*\s*([^*]+)\*\/\s*@font-face\s*{[^}]+}/g)].filter(m=>['latin','latin-ext'].includes(m[1].trim())).map(m=>m[0]).join('\n');
+    const urls=[...new Set([...blocks.matchAll(/url\((https:[^)]+)\)/g)].map(m=>m[1]))];
+    let out=blocks;
+    await Promise.all(urls.map(async u=>{
+      const blob=await (await fetch(u)).blob();
+      const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob);});
+      out=out.split(u).join(dataUrl);
+    }));
+    return out;
+  }catch{return undefined;}
+})();
+async function doCapture(scale,limit){
+  UI.captureLimit=limit||null; UI.capturing=true;
+  UI[UI.captureAction==='save'?'saving':'copying']=true;
+  render();
+  await new Promise(r=>setTimeout(r,450));
+  const el=document.getElementById('capture-root');
+  try{
+    await document.fonts.ready;
+    await Promise.all(Array.from(el.querySelectorAll('img')).map(img=>img.decode?img.decode().catch(()=>{}):null));
+    const fontCss=await getFontCss();
+    const opts={backgroundColor:'#0f172a',scale,font:fontCss?{cssText:fontCss}:undefined,fetch:{placeholderImage:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='}};
+    const name=V.selectedSong?V.selectedSong.title.replace(/[^a-z0-9]/gi,'_')+'_detail.png':'visual.png';
+    if(UI.captureAction==='save'){
+      const link=document.createElement('a'); link.download=name;
+      link.href=await modernScreenshot.domToPng(el,opts); link.click();
+    }else{
+      const blob=await modernScreenshot.domToBlob(el,opts);
+      try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);alert('Copied to clipboard!');}
+      catch{alert('Copy failed. Use download.');}
+    }
+  }catch(e){console.error(e);alert('Capture failed.');}
+  finally{UI.capturing=false;UI.saving=false;UI.copying=false;UI.captureLimit=null;render();}
+}
+
+function render(){
+  document.body.className='font-'+S.font;
+  const currentSongs=displayedSongs(), hist=historyList();
+  const songs=UI.historical?sortList(hist.filter(x=>(S.songTypeFilter==='all'||x.type===S.songTypeFilter)&&(S.artistFilter==='all'||x.artist===S.artistFilter)&&(!S.remixOnly||(x.remixer&&x.remixer!=='N/A'&&x.remixer!=='none')))):currentSongs;
+  const visualList=UI.captureLimit?songs.slice(0,UI.captureLimit):songs;
+  renderedList=visualList;
+  const activeList=UI.historical?hist:globalNavList();
+  let idx=-1;
+  if(V.selectedSong){const key=getCompositeKey(V.selectedSong.title,V.selectedSong.artist);idx=activeList.findIndex(x=>!x.isSeparator&&getCompositeKey(x.title,x.artist)===key);}
+  let main;
+  if(D.loading)main=skeleton();
+  else if(D.error)main=`<div class="p-4 bg-red-900/50 text-red-200">${esc(D.error)}</div>`;
+  else{
+    const section=(id,title,body)=>`<section id="section-${id}" class="w-full scroll-mt-40 flex flex-col items-center gap-6">${title?`<h2 class="text-2xl font-black text-white self-start w-full">${title}</h2>`:''}${body}</section>`;
+    const timeControl=UI.capturing?'':`<div class="flex items-center gap-4 bg-slate-950 p-2 border border-slate-700 shadow-inner self-center">
+        <input type="datetime-local" id="history-point" value="${esc(S.historyPoint.replace(' ','T'))}" class="bg-transparent border-none p-1 text-sm font-bold text-white focus:ring-0 outline-none w-52">
+        <button data-action="history-reset" class="btn-sky">Reset</button>
+        <button data-action="toggle-stats" class="btn-sky ${UI.statsOpen?'on':''}">Statistics</button></div>
+`;
+    const listBody=visualList.length?songGrid(visualList):'<div class="py-24 text-center border-2 border-dashed border-slate-800 text-slate-600 italic w-full">No songs were active at this time.</div>';
+    const sections={visual:section('visual','',timeControl+listBody)};
+    const view=V.selectedSong?detailView(V.selectedSong,activeList,idx):sections.visual;
+    main=`<div id="capture-root" class="bg-transparent ${UI.capturing?'p-4 mx-auto w-fit':'w-full flex justify-center'}"><div class="w-full">${view}</div></div>`;
+  }
+  const maxEntries=songs.length;
+  document.getElementById('app').innerHTML=`
+    <div class="min-h-screen text-white p-0 flex flex-col items-stretch">
+      ${header(maxEntries)}
+      <main class="w-full max-w-[1600px] mx-auto px-4 md:px-8 py-8 flex flex-col items-center overflow-x-hidden">${main}</main>
+      ${D.loading||D.error?'':statsPanel(currentSongs,hist)}
+    </div>`;
+}
+function selectSong(song){V.selectedSong=song;window.scrollTo(0,0);render();}
+function stepDetail(dir){
+  const activeList=UI.historical?historyList():globalNavList();
+  const key=getCompositeKey(V.selectedSong.title,V.selectedSong.artist);
+  let i=activeList.findIndex(x=>!x.isSeparator&&getCompositeKey(x.title,x.artist)===key);
+  while(true){i+=dir;if(i<0||i>=activeList.length)break;if(activeList[i]&&!activeList[i].isSeparator){selectSong(activeList[i]);break;}}
+}
+
+const applyFilter=(key,val)=>{S[key]=S[key]===val?'all':val;V.selectedSong=null;render();requestAnimationFrame(()=>document.getElementById('section-visual')?.scrollIntoView({behavior:'smooth'}));};
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-sort-title]')){S.sortMode=S.sortMode==='title-asc'?'title-desc':S.sortMode==='title-desc'?'rank':'title-asc';V.selectedSong=null;render();return;}
+  if(e.target.closest('[data-sort-date]')){S.sortMode=S.sortMode==='date-desc'?'date-asc':S.sortMode==='date-asc'?'rank':'date-desc';V.selectedSong=null;render();return;}
+  if(e.target.closest('[data-remix]')){S.remixOnly=!S.remixOnly;V.selectedSong=null;render();requestAnimationFrame(()=>document.getElementById('section-visual')?.scrollIntoView({behavior:'smooth'}));return;}
+  const tierEl=e.target.closest('[data-tier]');
+  if(tierEl)return applyFilter('tierFilter',tierEl.dataset.tier);
+  const typeEl=e.target.closest('[data-type]');
+  if(typeEl)return applyFilter('songTypeFilter',typeEl.dataset.type);
+  const artistEl=e.target.closest('[data-artist]');
+  if(artistEl)return applyFilter('artistFilter',artistEl.dataset.artist);
+  const songEl=e.target.closest('[data-song]');
+  if(songEl){const song=renderedList[Number(songEl.dataset.song)];if(song)selectSong(song);return;}
+  const el=e.target.closest('[data-action]'); if(!el)return;
+  const raw=el.dataset.action, cut=raw.indexOf(':');
+  const action=cut===-1?raw:raw.slice(0,cut), arg=cut===-1?'':raw.slice(cut+1);
+  if(action==='nav'){V.selectedSong=null;render();requestAnimationFrame(()=>document.getElementById('section-visual')?.scrollIntoView({behavior:'smooth'}));}
+  else if(action==='back')selectSong(null);
+  else if(action==='toggle-settings'){UI.settingsOpen=!UI.settingsOpen;render();}
+  else if(action==='toggle-changelog'){UI.changelogOpen=!UI.changelogOpen;render();}
+  else if(action==='toggle-stats'){if(el.tagName==='BUTTON'||e.target===el){UI.statsOpen=!UI.statsOpen;render();}}
+  else if(action==='fullscreen')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+  else if(action==='capture'){
+    UI.captureAction=arg;
+    const scale=Math.min(1,parseFloat(document.getElementById('capture-scale')?.value)||1);
+    const lim=parseInt(document.getElementById('capture-limit')?.value);
+    doCapture(scale,!isNaN(lim)&&lim>0?lim:undefined);
+  }
+  else if(action==='filter-type')applyFilter('songTypeFilter',arg);
+  else if(action==='filter-tier')applyFilter('tierFilter',arg);
+  else if(action==='toggle-top-artists'){UI.showTopArtists=!UI.showTopArtists;render();}
+  else if(action==='history-reset'){UI.historical=false;S.historyPoint=new Date().toISOString().slice(0,16).replace('T',' ');render();}
+  else if(action==='detail-step')stepDetail(Number(arg));
+});
+document.addEventListener('focusout',e=>{
+  if(e.target.id==='history-point'&&e.target.value&&e.target.value.replace('T',' ')!==S.historyPoint){S.historyPoint=e.target.value.replace('T',' ');UI.historical=true;render();}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='capture-scale')UI.captureScale=e.target.value;
+  if(e.target.id==='capture-limit')UI.captureEntries=e.target.value;
+});
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-check]')){const cut=e.target.dataset.check.indexOf(':');const k=e.target.dataset.check.slice(0,cut);S[k]=e.target.dataset.check.slice(cut+1);render();}
+  if(e.target.matches('[data-toggle-key]')){const k=e.target.dataset.toggleKey;if(k==='groupRank')S.rankDisplayMode=e.target.checked?'group':'original';else S[k]=e.target.checked;render();}
+});
+document.addEventListener('load',e=>{
+  const img=e.target;
+  if(img.tagName==='IMG'&&img.hasAttribute('data-square')&&img.naturalWidth===img.naturalHeight){squareImgs.add(img.src);img.classList.remove('object-cover');img.classList.add('object-contain');}
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='history-point'&&e.key==='Enter'){S.historyPoint=e.target.value.replace('T',' ');UI.historical=true;render();return;}
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+  if(V.selectedSong&&e.key==='ArrowLeft')return stepDetail(-1);
+  if(V.selectedSong&&e.key==='ArrowRight')return stepDetail(1);
+  if(e.code==='KeyS'){UI.settingsOpen=!UI.settingsOpen;render();}
+  if(e.code==='KeyF')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+  if(e.code==='KeyC'&&!e.shiftKey){S.layoutMode=S.layoutMode==='compact'?'standard':'compact';render();}
+  if(e.code==='KeyG'){S.layoutMode=S.layoutMode==='grid'?'standard':'grid';render();}
+});
+
+render();
+Promise.all([fetchSongData(),fetchChangelog()])
+  .then(([r,c])=>{D={...r,changelog:c,loading:false,error:null};render();})
+  .catch(()=>{D.loading=false;D.error='Failed to load data.';render();});
+</script>
+</body>
 </html>
