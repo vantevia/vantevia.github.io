@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import { normalizeTitle as nt, getCompositeKey as gk } from '../utils';
 
-const DL_HIER = ["Pointercrate", "Verified", "Verification Progress", "Completed", ">50% Complete", "<50% Complete", "0% Complete"];
-
-export const useProcessedData = ({ data: d, settings: s, viewState: vs, demonListType: dt, demonListFilter: df }: any) => {
+export const useProcessedData = ({ data: d, settings: s, viewState: vs }: any) => {
     const { rawSongs: raw, loading: l, changelog: cl } = d;
 
     const uniqueArtists = useMemo(() => [...new Set((raw||[]).filter((r:any)=>r.artist && r.artist!=='N/A').map((r:any)=>r.artist))].sort((a:any,b:any)=>a.localeCompare(b)), [raw]);
@@ -30,12 +28,6 @@ export const useProcessedData = ({ data: d, settings: s, viewState: vs, demonLis
         return list;
     }, [main, l, legacy, unranked, s]);
 
-    const displayedDemonLevels = useMemo(() => {
-        const lvl = d.demonLevels.verified || [], idx = DL_HIER.indexOf(df);
-        const res = lvl.filter((l:any) => { const i = DL_HIER.indexOf(l.list); return i !== -1 && i <= idx; }).map((l:any, i:number) => ({ ...l, rank: i + 1 }));
-        return dt === 'main' ? res.slice(0, 75) : dt === 'extended' ? res.slice(75, 150) : res.slice(0, 150);
-    }, [d.demonLevels, dt, df]);
-
     const historyList = useMemo(() => {
         if (!cl || !d.thumbnailMap) return [];
         const ts = new Date(s.historyPoint).getTime();
@@ -61,8 +53,8 @@ export const useProcessedData = ({ data: d, settings: s, viewState: vs, demonLis
     }, [cl, s.historyPoint, d]);
 
     return {
-        displayedSongs, displayedDemonLevels, uniqueArtists, historyList,
-        currentMaxEntries: { visual: displayedSongs.length, demonlist: displayedDemonLevels.length, changelog: historyList.length }[vs.active as string],
+        displayedSongs, uniqueArtists, historyList,
+        currentMaxEntries: { visual: displayedSongs.length, changelog: historyList.length }[vs.active as string],
         globalNavigationList: [...main, { title: "legacy", isSeparator: true }, ...legacy, { title: "unranked", isSeparator: true }, ...unranked]
     };
 };

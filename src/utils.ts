@@ -3,19 +3,17 @@ import React from 'react';
 // --- TYPES & CONSTANTS ---
 export const Tier = { SPlus:'S+',S:'S',APlusPlus:'A++',APlus:'A+',A:'A',AMinus:'A-',BPlus:'B+',B:'B',BMinus:'B-' } as const;
 export type Tier = typeof Tier[keyof typeof Tier];
-export type ViewMode = 'visual' | 'stats' | 'demonlist' | 'changelog';
+export type ViewMode = 'visual' | 'stats' | 'changelog';
 export type LayoutMode = 'standard' | 'compact' | 'grid';
-export type DemonListType = 'main' | 'extended' | 'all';
 
 export interface SongEntry { rank: number; title: string; artist: string; reason?: string; }
-export interface DemonLevel { rank: number; name: string; creator: string; thumbnail: string; list: string; }
 export interface RawSong { imageUrl: string; title: string; artist: string; remixer: string|null; type: 'Vocal'|'Instrumental'; dateAdded: string|null; tier: Tier; rank: number; isMain: boolean; isUnranked?: boolean; backgroundColor: string|null; link: string|null; duration: string|null; }
 export interface Song extends RawSong { isLegacy?: boolean; isSeparator?: boolean; removedDate?: Date; lastRank?: number; modernStatus?: string; }
 export interface ChangelogEntry { date: string; time: string; song: string; artist: string; type: 'Placement'|'Movement'|'Removal'|'Swap'|'Clear'|'Snapshot'; old: number; new: number; timestamp: number; }
 export interface DisplaySettings { showDetails: boolean; hideTierText: boolean; hideTierVisuals?: boolean; isCompact: boolean; layoutMode: LayoutMode; font: 'verdana'|'montserrat'|'orbitron'; songTypeFilter: 'all'|'Vocal'|'Instrumental'; tierFilter: string; artistFilter: string; rankDisplayMode: 'original'|'group'; sortMode: 'rank'|'title'|'date'; historyFilterDate: Date; showAllSongs: boolean; showArtist: boolean; showVisualMetadata: boolean; historyPoint: string; }
 export interface TierStyles { borderStyle: React.CSSProperties; verticalBorderStyle?: React.CSSProperties; backgroundStyle: React.CSSProperties; textStyle: React.CSSProperties; }
 
-export const SHEETS_CONFIG = { csvUrl: 'https://docs.google.com/spreadsheets/d/1jwBvS09EtK31B8uPRKMuCSTS-ghJYfRuVqfit1p_a7Q/export?format=csv', songListGid: 113460815, demonListGid: 95543877, changelogGid: 477178938 };
+export const SHEETS_CONFIG = { csvUrl: 'https://docs.google.com/spreadsheets/d/1jwBvS09EtK31B8uPRKMuCSTS-ghJYfRuVqfit1p_a7Q/export?format=csv', songListGid: 113460815, changelogGid: 477178938 };
 export const TIER_ORDER = Object.values(Tier);
 const TIER_COLORS = ['#facc15','#e879f9','#8078F8','#3878F8','#38bdf8','#22d3ee','#2dd4bf','#4ade80','#a3e635','#B2DE80','#F8DE80','#F8B680'];
 const TIER_COLOR_MAP = TIER_ORDER.reduce((a, t, i) => ({ ...a, [t]: TIER_COLORS[i]||'#a3a3a3' }), {} as Record<Tier, string>);
@@ -75,8 +73,6 @@ export const fetchChangelog = async () => (await get(SHEETS_CONFIG.changelogGid)
   const d = parseExcelDate(r.date)||'', t = r.time||'00:00';
   return { date: d, time: t, song: r.song, artist: r.artist, type: r.type, old: parseInt(r.old)||0, new: parseInt(r.new)||0, timestamp: new Date(`${d} ${t}`).getTime()||0 } as ChangelogEntry;
 }).sort((a, b) => a.timestamp - b.timestamp);
-
-export const fetchDemonList = async () => ({ verified: (await get(SHEETS_CONFIG.demonListGid)).map((r, i) => ({ name: r.name, creator: r.creator, thumbnail: r.image, list: r.list||'Verified', rank: parseInt(r.rank||r['#']||(i+1)) })).filter(l => l.name) });
 
 // --- STYLES ---
 const hsl = (h: number, s: number, l: number, a = 1) => `hsla(${h%360},${Math.min(100,s*100)}%,${Math.min(100,l*100)}%,${a})`;

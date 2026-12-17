@@ -14,7 +14,7 @@ const Sel = ({ l, v, o, opts }: any) => (
 );
 
 export const Sidebar = (p: any) => {
-    const { viewState: vs, settings: s, demonListType: dlt, uniqueArtists: art, onNavTo: nav, onSetDemonListType: setDlt, onSetSettings: setS } = p;
+    const { viewState: vs, settings: s, uniqueArtists: art, onNavTo: nav, onSetSettings: setS } = p;
     const [open, setOpen] = useState(false);
     const btns: any = { visual: 'The Depths III', stats: 'Statistics', changelog: 'Changelog' };
 
@@ -31,10 +31,6 @@ export const Sidebar = (p: any) => {
             <div className="flex flex-wrap items-center gap-2">
                 <div className="flex bg-slate-900/40 border border-slate-700/50 rounded-none overflow-hidden">
                     {['visual', 'stats', 'changelog'].map(m => <NavBtn key={m} m={m} l={btns[m]} />)}
-                    <div className="relative group">
-                        <button onClick={() => { nav('demonlist'); if(!['main','extended','all'].includes(dlt)) setDlt('main'); }} className={`px-4 py-2 text-xs font-bold transition-all border-b-2 ${vs.active === 'demonlist' ? 'border-sky-500 text-white bg-sky-500/10' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'}`}>Verified Levels</button>
-                        {vs.active === 'demonlist' && <div className="absolute top-full left-0 mt-1 bg-slate-900 border border-slate-700 shadow-2xl flex flex-col z-[60]">{['Main', 'Extended', 'Full'].map(t => <button key={t} onClick={() => setDlt(t.toLowerCase() === 'full' ? 'all' : t.toLowerCase())} className={`w-40 text-left px-4 py-2 text-[10px] font-bold ${dlt === (t.toLowerCase()==='full'?'all':t.toLowerCase()) ? 'text-sky-400 bg-slate-800' : 'text-slate-500 hover:text-slate-300'}`}>{t} List</button>)}</div>}
-                    </div>
                 </div>
                 <div className="ml-auto flex gap-2">
                     <button onClick={() => setOpen(!open)} className={`px-4 py-2 text-xs font-bold rounded-none border transition-all ${open ? 'bg-sky-600 border-sky-500 text-white' : 'bg-slate-900/40 border-slate-700/50 text-slate-400 hover:text-slate-200'}`}>Settings</button>

@@ -167,7 +167,7 @@ export const SongItem: React.FC<any> = React.memo((p) => {
   const { variant: v, song: s, isLoading: l, isCompact: ic } = p;
   if (l || v === 'skeleton') return <SkeletonTable itemCount={1} isCompact={ic} />;
   if (!s) return null;
-  const C = { classic: Classic, grid: ic ? GridC : GridW, demon: (x: any) => <Simple {...x} styles={getGrayStyles()} customRank={`#${x.song.rank}`} />, simple: Simple }[v as string];
+  const C = { classic: Classic, grid: ic ? GridC : GridW, simple: Simple }[v as string];
   return C ? <C {...p} /> : null;
 });
 
